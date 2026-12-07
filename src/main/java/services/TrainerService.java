@@ -51,7 +51,7 @@ public class TrainerService {
         this.authenticationService = authenticationService;
     }
 
-    // 1. Create Trainer profile (sin autenticación)
+    // 1. Create Trainer profile (whitout authentication)
     @Transactional
     public Trainer createTrainer(Trainer trainer) {
         validateTrainer(trainer);
@@ -61,7 +61,7 @@ public class TrainerService {
         user.setActive(true);
         user.setUserName(credentialGenerator.generateUniqueUserName(user.getFirstName(), user.getLastName()));
         user.setPassword(credentialGenerator.generateRandomPassword());
-        // La especialización debe ser una fila real del catálogo, no un objeto nuevo
+        // The specialization must be a row in the catalogue
         trainer.setSpecialization(findTrainingType(trainer.getSpecialization().getName()));
         trainerDao.create(trainer);
         LOGGER.info("Trainer created: id={}, username={}", trainer.getId(), user.getUserName());
@@ -101,7 +101,7 @@ public class TrainerService {
         authenticationService.authenticateTrainer(credentials);
         validateTrainer(data);
         Trainer existing = findByUserName(credentials.userName());
-        // El username no cambia
+        // The username doesn't change
         existing.getUser().setFirstName(data.getUser().getFirstName().trim());
         existing.getUser().setLastName(data.getUser().getLastName().trim());
         existing.setSpecialization(findTrainingType(data.getSpecialization().getName()));
@@ -128,7 +128,6 @@ public class TrainerService {
         return trainingDao.findByTrainerUserName(userName, criteria);
     }
 
-    // Métodos de la base anterior, sin cambios de firma salvo el tipo del id
     @Transactional(readOnly = true)
     public Trainer selectTrainer(Long trainerId) {
         Trainer trainer = trainerDao.findById(trainerId).orElseThrow(() -> {

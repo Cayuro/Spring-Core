@@ -24,10 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Test de DAO contra H2 real. @Transactional en la clase: cada test corre dentro de una
- * transaccion que se deshace al terminar, asi que los tests no se contaminan entre si.
- */
+
 @SpringJUnitConfig(ApplicationConfig.class)
 @Transactional
 class TraineeDaoTest {
@@ -95,7 +92,7 @@ class TraineeDaoTest {
         Trainee trainee = TestData.trainee("Dao", "Update", "dao.update");
         traineeDao.createTrainee(trainee);
         em.flush();
-        em.clear(); // olvida la entidad en memoria: lo siguiente se lee de la BD
+        em.clear(); // forget the entity in memory, next steps are with BD
 
         Trainee loaded = traineeDao.findById(trainee.getId()).orElseThrow();
         loaded.setAddress("Calle 10");
@@ -124,7 +121,7 @@ class TraineeDaoTest {
         trainerDao.create(trainer);
         Training training = TestData.training(trainee, trainer, strength, "Basics", LocalDate.of(2026, 1, 10), 60);
         trainingDao.create(training);
-        // flush + clear: asi Trainee.trainings se carga de verdad desde la BD y el cascade lo ve
+        // flush + clear:  Trainee.trainings charged of the BD and the cascade lfuncs
         em.flush();
         em.clear();
         Long traineeId = trainee.getId();

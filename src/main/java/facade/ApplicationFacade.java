@@ -16,10 +16,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Las 18 operaciones del PDF. Salvo crear perfiles, todas reciben las Credentials de quien llama
- * y los servicios las autentican antes de ejecutar nada.
- */
+
 @Component
 public class ApplicationFacade {
     private final TraineeService traineeService;
@@ -34,7 +31,7 @@ public class ApplicationFacade {
         this.trainingService = trainingService;
     }
 
-    // 1, 2: crear perfiles (sin autenticación)
+    // 1, 2: create profiles (without)
     public Trainer createTrainer(Trainer trainer) {
         return trainerService.createTrainer(trainer);
     }
@@ -43,7 +40,7 @@ public class ApplicationFacade {
         return traineeService.createTrainee(trainee);
     }
 
-    // 3, 4: username y password
+    // 3, 4: username and password
     public void authenticateTrainee(Credentials credentials) {
         traineeService.authenticate(credentials);
     }
@@ -52,7 +49,7 @@ public class ApplicationFacade {
         trainerService.authenticate(credentials);
     }
 
-    // 5, 6: seleccionar por username
+    // 5, 6: selected for username
     public Trainer selectTrainer(Credentials credentials, String userName) {
         return trainerService.selectTrainerByUserName(credentials, userName);
     }
@@ -61,7 +58,7 @@ public class ApplicationFacade {
         return traineeService.selectTraineeByUserName(credentials, userName);
     }
 
-    // 7, 8: cambiar password
+    // 7, 8: change password
     public void changeTraineePassword(Credentials credentials, String newPassword) {
         traineeService.changePassword(credentials, newPassword);
     }
@@ -70,7 +67,7 @@ public class ApplicationFacade {
         trainerService.changePassword(credentials, newPassword);
     }
 
-    // 9, 10: actualizar perfil
+    // 9, 10: update perfil
     public Trainer updateTrainer(Credentials credentials, Trainer trainer) {
         return trainerService.updateTrainer(credentials, trainer);
     }
@@ -79,7 +76,7 @@ public class ApplicationFacade {
         return traineeService.updateTrainee(credentials, trainee);
     }
 
-    // 11, 12: activar / desactivar (alterna el estado)
+    // 11, 12: toggle state active
     public boolean toggleTraineeActive(Credentials credentials) {
         return traineeService.toggleActive(credentials);
     }
@@ -88,12 +85,12 @@ public class ApplicationFacade {
         return trainerService.toggleActive(credentials);
     }
 
-    // 13: borrar trainee por username
+    // 13: delete trainee by username
     public void deleteTrainee(Credentials credentials, String userName) {
         traineeService.deleteTrainee(credentials, userName);
     }
 
-    // 14, 15: trainings por criterios
+    // 14, 15: trainings by search criteria
     public List<Training> getTraineeTrainings(Credentials credentials, String userName,
                                               TrainingSearchCriteria criteria) {
         return traineeService.getTrainings(credentials, userName, criteria);
@@ -104,12 +101,12 @@ public class ApplicationFacade {
         return trainerService.getTrainings(credentials, userName, criteria);
     }
 
-    // 16: agregar training
+    // 16: add training
     public Training addTraining(Credentials trainerCredentials, NewTrainingRequest request) {
         return trainingService.createTraining(trainerCredentials, request);
     }
 
-    // 17, 18: trainers del trainee
+    // 17, 18: trainee trainers 
     public List<Trainer> getUnassignedTrainers(Credentials credentials, String traineeUserName) {
         return traineeService.getUnassignedTrainers(credentials, traineeUserName);
     }

@@ -93,7 +93,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
             </plugin>
-            <!-- Cobertura: mvn verify -> target/site/jacoco/index.html (falla si baja del 80 % de líneas) -->
+            <!-- cover: mvn verify -> target/site/jacoco/index.html -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>

@@ -31,12 +31,12 @@ public class Trainee {
 
     private String address;
 
-    // Crear o borrar el trainee crea o borra también su fila en users (cascade ALL)
+    // Create or delete the trainee also creates of delete his row in user(cascade ALL)
     @OneToOne(cascade = CascadeType.ALL, optional = false)
     @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;
 
-    // Trainee es el lado dueño: joinColumns apunta a ESTA entidad, inverseJoinColumns a la otra
+    // Trainee is who own the relation: joinColumns points to this entity.
     @ManyToMany
     @JoinTable(
             name = "trainee_trainer",
@@ -44,7 +44,7 @@ public class Trainee {
             inverseJoinColumns = @JoinColumn(name = "trainer_id"))
     private Set<Trainer> trainers = new HashSet<>();
 
-    // Borrar el trainee borra sus trainings (nota 7 del PDF)
+    // Delete the trainee also delete his trainings
     @OneToMany(mappedBy = "trainee", cascade = CascadeType.REMOVE, orphanRemoval = true)
     private List<Training> trainings = new ArrayList<>();
 

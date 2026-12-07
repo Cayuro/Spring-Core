@@ -54,7 +54,7 @@ public class TraineeService {
         this.authenticationService = authenticationService;
     }
 
-    // 2. Create Trainee profile (sin autenticación)
+    // 2. Create Trainee profile (whitout authentiation)
     @Transactional
     public Trainee createTrainee(Trainee trainee) {
         validateTrainee(trainee);
@@ -101,7 +101,7 @@ public class TraineeService {
     public Trainee updateTrainee(Credentials credentials, Trainee data) {
         authenticationService.authenticateTrainee(credentials);
         validateTrainee(data);
-        // Con Hibernate se modifica la entidad gestionada; el commit hace el UPDATE
+        // whit Hibernate we modify the managed entity
         Trainee existing = findByUserName(credentials.userName());
         existing.getUser().setFirstName(data.getUser().getFirstName().trim());
         existing.getUser().setLastName(data.getUser().getLastName().trim());
@@ -111,7 +111,7 @@ public class TraineeService {
         return traineeDao.updateTrainee(existing);
     }
 
-    // 11. Activate/De-activate trainee (no idempotente: cada llamada invierte el estado)
+    // 11. Activate/De-activate trainee (isn't idempotent: each call change the state)
     @Transactional
     public boolean toggleActive(Credentials credentials) {
         authenticationService.authenticateTrainee(credentials);
@@ -121,7 +121,7 @@ public class TraineeService {
         return user.isActive();
     }
 
-    // 13. Delete trainee profile by username (hard delete + trainings en cascada)
+    // 13. Delete trainee profile by username (hard delete + trainings cascada)
     @Transactional
     public void deleteTrainee(Credentials credentials, String userName) {
         authenticationService.authenticateTrainee(credentials);
@@ -165,7 +165,6 @@ public class TraineeService {
         return new HashSet<>(found);
     }
 
-    // Métodos de la base anterior, sin cambios de firma salvo el tipo del id
     @Transactional(readOnly = true)
     public Trainee selectTrainee(Long traineeId) {
         Trainee trainee = traineeDao.findById(traineeId).orElseThrow(() -> {

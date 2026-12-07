@@ -22,7 +22,7 @@ public class TraineeDao {
     }
 
     public void createTrainee(Trainee trainee) {
-        entityManager.persist(trainee);   // cascade ALL guarda también el User
+        entityManager.persist(trainee);   // cascade ALL also saves the User
         LOGGER.debug("Created Trainee with ID: {}", trainee.getId());
     }
 
@@ -42,7 +42,7 @@ public class TraineeDao {
             LOGGER.warn("Trainee with ID: {} does not exist. Delete skipped.", traineeId);
             return false;
         }
-        entityManager.remove(trainee);    // cascade: borra el User y sus Trainings
+        entityManager.remove(trainee);    // cascade: delete the User and his Trainings
         LOGGER.debug("Deleted Trainee with ID: {}", traineeId);
         return true;
     }
