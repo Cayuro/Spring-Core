@@ -1,0 +1,3 @@
+# trainingId|traineeId|trainerId|trainingName|trainingType|trainingDate|trainingDuration(minutes)
+1|1|1|Strength Basics|STRENGTH|2026-01-15|60
+2|2|2|Morning Yoga Flow|YOGA|2026-02-10|90

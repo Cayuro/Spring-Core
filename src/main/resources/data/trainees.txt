@@ -1,0 +1,3 @@
+1|Juanes|Gomez|Juanes.Gomez|k3Gp9QwZ1x|true|2000-01-15|Main Street 123
+2|Sofia|Gutierrez|Sofia.Gutierrez|Zr7Lm2Nb8c|true|1995-06-30|Oak Avenue 45
+3|Alex|Johnson|Alex.Johnson|Hs4Bn6Pw9d|true|1998-03-10|Pine Road 7
