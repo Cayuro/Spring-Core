@@ -51,7 +51,7 @@ public class TrainingService {
         this.authenticationService = authenticationService;
     }
 
-    // 16. Add training: lo registra el trainer autenticado con uno de sus trainees
+    // 16. Add training
     @Transactional
     public Training createTraining(Credentials trainerCredentials, NewTrainingRequest request) {
         authenticationService.authenticateTrainer(trainerCredentials);
@@ -87,7 +87,6 @@ public class TrainingService {
         return training;
     }
 
-    // Métodos de la base anterior, sin cambios de firma salvo el tipo del id
     @Transactional(readOnly = true)
     public Training selectTraining(Long trainingId) {
         Training selected = trainingDao.findById(trainingId).orElseThrow(() -> {

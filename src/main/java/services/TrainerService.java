@@ -51,7 +51,7 @@ public class TrainerService {
         this.authenticationService = authenticationService;
     }
 
-    // 1. Create Trainer profile (sin autenticación)
+    // 1. Create Trainer profile (whitout authentication)
     @Transactional
     public Trainer createTrainer(Trainer trainer) {
         validateTrainer(trainer);
@@ -61,7 +61,7 @@ public class TrainerService {
         user.setActive(true);
         user.setUserName(credentialGenerator.generateUniqueUserName(user.getFirstName(), user.getLastName()));
         user.setPassword(credentialGenerator.generateRandomPassword());
-        // La especialización debe ser una fila real del catálogo, no un objeto nuevo
+        // The specialization must be a row in the catalogue
         trainer.setSpecialization(findTrainingType(trainer.getSpecialization().getName()));
         trainerDao.create(trainer);
         LOGGER.info("Trainer created: id={}, username={}", trainer.getId(), user.getUserName());
@@ -101,7 +101,7 @@ public class TrainerService {
         authenticationService.authenticateTrainer(credentials);
         validateTrainer(data);
         Trainer existing = findByUserName(credentials.userName());
-        // El username no cambia
+        // The username doesn't change
         existing.getUser().setFirstName(data.getUser().getFirstName().trim());
         existing.getUser().setLastName(data.getUser().getLastName().trim());
         existing.setSpecialization(findTrainingType(data.getSpecialization().getName()));
@@ -109,7 +109,7 @@ public class TrainerService {
         return trainerDao.update(existing);
     }
 
-    // 12. Activate/De-activate trainer (no idempotente: cada llamada invierte el estado)
+    // 12. Activate/De-activate trainer (isn't idempotent: each call change the state)
     @Transactional
     public boolean toggleActive(Credentials credentials) {
         authenticationService.authenticateTrainer(credentials);
@@ -119,7 +119,7 @@ public class TrainerService {
         return user.isActive();
     }
 
-    // Activate/De-activate con estado explícito (para PATCH REST)
+    // Activate/De-activate with explicit state (for PATCH REST)
     @Transactional
     public void setActive(Credentials credentials, String userName, boolean active) {
         authenticationService.authenticateTrainer(credentials);
@@ -137,7 +137,6 @@ public class TrainerService {
         return trainingDao.findByTrainerUserName(userName, criteria);
     }
 
-    // Métodos de la base anterior, sin cambios de firma salvo el tipo del id
     @Transactional(readOnly = true)
     public Trainer selectTrainer(Long trainerId) {
         Trainer trainer = trainerDao.findById(trainerId).orElseThrow(() -> {

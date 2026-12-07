@@ -18,7 +18,7 @@ public class Training {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Una FK se mapea contra la ENTIDAD, no contra un Long
+    // each FK is mapped against the Entity
     @ManyToOne(optional = false)
     @JoinColumn(name = "trainee_id", nullable = false)
     private Trainee trainee;

@@ -1,0 +1,3 @@
+# userId|firstName|lastName|userName|password|isActive|specialization
+1|Morgan|Lee|Morgan.Lee|Tq5Vd8Ey3a|true|STRENGTH
+2|Alex|Johnson|Alex.Johnson1|Hs4Bn6Pw9d|true|YOGA

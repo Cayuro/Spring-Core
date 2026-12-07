@@ -18,7 +18,7 @@ import javax.sql.DataSource;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Prueba de integracion: el contexto real arranca, se conecta a H2 y todo queda cableado. */
+/** integration test: the real context run, connect H2. */
 @SpringJUnitConfig(ApplicationConfig.class)
 class ApplicationContextTest {
 
@@ -42,7 +42,6 @@ class ApplicationContextTest {
 
     @Test
     void servicesAreWrappedInTransactionalProxies() {
-        // si @EnableTransactionManagement no estuviera activo, esto seria false
         assertTrue(AopUtils.isAopProxy(context.getBean(TraineeService.class)));
         assertTrue(AopUtils.isAopProxy(context.getBean(TrainerService.class)));
         assertTrue(AopUtils.isAopProxy(context.getBean(TrainingService.class)));

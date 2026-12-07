@@ -29,7 +29,7 @@ public final class Application {
 
         Context context = tomcat.addContext("", baseDir);
         context.setParentClassLoader(Application.class.getClassLoader());
-        // En un servidor externo Tomcat encuentra WebAppInitializer solo; aquí se lo damos a mano
+        // in a external server Tomcat found WebAppInitializer alone, but here we give it
         context.addServletContainerInitializer(new SpringServletContainerInitializer(),
                 Set.<Class<?>>of(WebAppInitializer.class));
 
