@@ -1,75 +1,40 @@
 package config;
 
-import dao.TrainingSearchCriteria;
-import facade.ApplicationFacade;
-import models.Trainee;
-import models.Trainer;
-import models.TrainingType;
-import models.User;
-import services.Credentials;
-import services.NewTrainingRequest;
-import services.TraineeService;
-import services.TrainerService;
-
+import org.apache.catalina.Context;
+import org.apache.catalina.LifecycleException;
+import org.apache.catalina.startup.Tomcat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.web.SpringServletContainerInitializer;
 
-import java.time.LocalDate;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.Set;
 
 public final class Application {
     private static final Logger LOGGER = LoggerFactory.getLogger(Application.class);
+    private static final String DEFAULT_PORT = "8080";
 
     private Application() {
     }
 
-    public static void main(String[] args) {
-        try (AnnotationConfigApplicationContext context =
-                     new AnnotationConfigApplicationContext(ApplicationConfig.class)) {
-            TrainerService trainerService = context.getBean(TrainerService.class);
-            TraineeService traineeService = context.getBean(TraineeService.class);
-            if (!trainerService.selectAllTrainers().isEmpty() || !traineeService.selectAllTrainees().isEmpty()) {
-                LOGGER.info("Database already contains users (trainers={}, trainees={}). Skipping demo seed.",
-                        trainerService.selectAllTrainers().size(), traineeService.selectAllTrainees().size());
-                return;
-            }
+    public static void main(String[] args) throws LifecycleException, IOException {
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", DEFAULT_PORT));
+        String baseDir = Files.createTempDirectory("gym-crm-tomcat").toString();
 
-            ApplicationFacade facade = context.getBean(ApplicationFacade.class);
+        Tomcat tomcat = new Tomcat();
+        tomcat.setBaseDir(baseDir);
+        tomcat.setPort(port);
+        tomcat.getConnector();
 
-            Trainer trainer = facade.createTrainer(newTrainer("Morgan", "Lee", "STRENGTH"));
-            Trainee trainee = facade.createTrainee(newTrainee("Alex", "Johnson"));
-            LOGGER.info("Demo users -> trainer={}, trainee={}",
-                    trainer.getUser().getUserName(), trainee.getUser().getUserName());
+        Context context = tomcat.addContext("", baseDir);
+        context.setParentClassLoader(Application.class.getClassLoader());
+        // in a external server Tomcat found WebAppInitializer alone, but here we give it
+        context.addServletContainerInitializer(new SpringServletContainerInitializer(),
+                Set.<Class<?>>of(WebAppInitializer.class));
 
-            Credentials trainerCredentials =
-                    new Credentials(trainer.getUser().getUserName(), trainer.getUser().getPassword());
-            Credentials traineeCredentials =
-                    new Credentials(trainee.getUser().getUserName(), trainee.getUser().getPassword());
-
-            facade.addTraining(trainerCredentials, new NewTrainingRequest(
-                    trainee.getUser().getUserName(), "Strength Basics", "STRENGTH", LocalDate.now(), 60));
-            int total = facade.getTraineeTrainings(traineeCredentials, trainee.getUser().getUserName(),
-                    new TrainingSearchCriteria(null, null, null, null)).size();
-            LOGGER.info("Trainings of {}: {}", trainee.getUser().getUserName(), total);
-        }
-    }
-
-    private static Trainee newTrainee(String firstName, String lastName) {
-        User user = new User();
-        user.setFirstName(firstName);
-        user.setLastName(lastName);
-        Trainee trainee = new Trainee();
-        trainee.setUser(user);
-        return trainee;
-    }
-
-    private static Trainer newTrainer(String firstName, String lastName, String specialization) {
-        User user = new User();
-        user.setFirstName(firstName);
-        user.setLastName(lastName);
-        Trainer trainer = new Trainer();
-        trainer.setUser(user);
-        trainer.setSpecialization(new TrainingType(specialization));
-        return trainer;
+        tomcat.start();
+        LOGGER.info("Gym CRM listening on http://localhost:{}", port);
+        tomcat.getServer().await();
     }
 }

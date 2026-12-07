@@ -1,0 +1,258 @@
+openapi: 3.0.3
+info:
+  title: Gym CRM REST API
+  version: 1.0.0
+  description: REST API built with pure Spring MVC and Hibernate.
+servers:
+  - url: http://localhost:8080
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+security:
+  - basicAuth: []
+paths:
+  /api/v1/auth/login:
+    get:
+      tags: [Authentication]
+      summary: Login (HTTP Basic)
+      responses:
+        '200': { description: Authenticated }
+        '401': { description: Invalid credentials }
+  /api/v1/auth/password:
+    put:
+      tags: [Authentication]
+      summary: Change password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, oldPassword, newPassword]
+              properties:
+                username: { type: string }
+                oldPassword: { type: string }
+                newPassword: { type: string }
+      responses:
+        '200': { description: Password updated }
+        '400': { description: Validation error }
+        '401': { description: Invalid credentials }
+  /api/v1/trainees:
+    post:
+      tags: [Trainees]
+      summary: Register trainee
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firstName, lastName]
+              properties:
+                firstName: { type: string, example: Juanes }
+                lastName: { type: string, example: Valencia }
+                dateOfBirth: { type: string, format: date, example: '1999-04-12' }
+                address: { type: string, example: 'Calle 10 #20-30' }
+      responses:
+        '201': { description: Created }
+        '400': { description: Validation error }
+  /api/v1/trainees/{username}:
+    get:
+      tags: [Trainees]
+      summary: Get trainee profile
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Profile returned }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+    put:
+      tags: [Trainees]
+      summary: Update trainee profile
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, firstName, lastName, isActive]
+              properties:
+                username: { type: string }
+                firstName: { type: string }
+                lastName: { type: string }
+                dateOfBirth: { type: string, format: date }
+                address: { type: string }
+                isActive: { type: boolean }
+      responses:
+        '200': { description: Updated }
+    delete:
+      tags: [Trainees]
+      summary: Delete trainee profile
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Deleted }
+  /api/v1/trainees/{username}/unassigned-trainers:
+    get:
+      tags: [Trainees]
+      summary: Get active trainers not assigned to trainee
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: List returned }
+  /api/v1/trainees/{username}/trainers:
+    put:
+      tags: [Trainees]
+      summary: Replace trainee trainers list
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trainerUsernames]
+              properties:
+                trainerUsernames:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200': { description: Updated }
+  /api/v1/trainees/{username}/trainings:
+    get:
+      tags: [Trainees]
+      summary: Get trainee trainings
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+        - { name: periodFrom, in: query, schema: { type: string, format: date } }
+        - { name: periodTo, in: query, schema: { type: string, format: date } }
+        - { name: trainerName, in: query, schema: { type: string } }
+        - { name: trainingType, in: query, schema: { type: string } }
+      responses:
+        '200': { description: List returned }
+  /api/v1/trainees/{username}/active:
+    patch:
+      tags: [Trainees]
+      summary: Activate or deactivate trainee
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isActive]
+              properties:
+                isActive: { type: boolean }
+      responses:
+        '200': { description: Status updated }
+  /api/v1/trainers:
+    post:
+      tags: [Trainers]
+      summary: Register trainer
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firstName, lastName, specialization]
+              properties:
+                firstName: { type: string, example: Sebastian }
+                lastName: { type: string, example: Castro }
+                specialization: { type: string, example: STRENGTH }
+      responses:
+        '201': { description: Created }
+        '400': { description: Validation error }
+  /api/v1/trainers/{username}:
+    get:
+      tags: [Trainers]
+      summary: Get trainer profile
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Profile returned }
+    put:
+      tags: [Trainers]
+      summary: Update trainer profile
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, firstName, lastName, isActive]
+              properties:
+                username: { type: string }
+                firstName: { type: string }
+                lastName: { type: string }
+                specialization: { type: string }
+                isActive: { type: boolean }
+      responses:
+        '200': { description: Updated }
+  /api/v1/trainers/{username}/trainings:
+    get:
+      tags: [Trainers]
+      summary: Get trainer trainings
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+        - { name: periodFrom, in: query, schema: { type: string, format: date } }
+        - { name: periodTo, in: query, schema: { type: string, format: date } }
+        - { name: traineeName, in: query, schema: { type: string } }
+      responses:
+        '200': { description: List returned }
+  /api/v1/trainers/{username}/active:
+    patch:
+      tags: [Trainers]
+      summary: Activate or deactivate trainer
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isActive]
+              properties:
+                isActive: { type: boolean }
+      responses:
+        '200': { description: Status updated }
+  /api/v1/trainings:
+    post:
+      tags: [Trainings]
+      summary: Add training
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [traineeUsername, trainerUsername, trainingName, trainingDate, trainingDuration]
+              properties:
+                traineeUsername: { type: string }
+                trainerUsername: { type: string }
+                trainingName: { type: string }
+                trainingDate: { type: string, format: date, example: '2026-12-06' }
+                trainingDuration: { type: integer, example: 60 }
+      responses:
+        '200': { description: Created }
+  /api/v1/training-types:
+    get:
+      tags: [Trainings]
+      summary: Get all training types
+      security: []
+      responses:
+        '200': { description: List returned }

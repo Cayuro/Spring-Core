@@ -109,7 +109,7 @@ public class TrainerService {
         return trainerDao.update(existing);
     }
 
-    // 12. Activate/De-activate trainer (no idempotente: cada llamada invierte el estado)
+    // 12. Activate/De-activate trainer (isn't idempotent: each call change the state)
     @Transactional
     public boolean toggleActive(Credentials credentials) {
         authenticationService.authenticateTrainer(credentials);
@@ -117,6 +117,15 @@ public class TrainerService {
         user.setActive(!user.isActive());
         LOGGER.info("Trainer {} active={}", user.getUserName(), user.isActive());
         return user.isActive();
+    }
+
+    // Activate/De-activate with explicit state (for PATCH REST)
+    @Transactional
+    public void setActive(Credentials credentials, String userName, boolean active) {
+        authenticationService.authenticateTrainer(credentials);
+        User user = findByUserName(userName).getUser();
+        user.setActive(active);
+        LOGGER.info("Trainer {} active={}", user.getUserName(), user.isActive());
     }
 
     // 15. Get Trainer Trainings List by username and criteria
@@ -147,7 +156,7 @@ public class TrainerService {
     private Trainer findByUserName(String userName) {
         return trainerDao.findByUserName(userName).orElseThrow(() -> {
             LOGGER.warn("Trainer with username {} not found", userName);
-            return new IllegalArgumentException("Trainer with username " + userName + " not found");
+            return new NotFoundException("Trainer with username " + userName + " not found");
         });
     }
 

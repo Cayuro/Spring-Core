@@ -121,7 +121,7 @@ class TraineeDaoTest {
         trainerDao.create(trainer);
         Training training = TestData.training(trainee, trainer, strength, "Basics", LocalDate.of(2026, 1, 10), 60);
         trainingDao.create(training);
-        // flush + clear:  Trainee.trainings charged of the BD and the cascade lfuncs
+        // flush + clear:  Trainee.trainings charged of the BD and the cascade works
         em.flush();
         em.clear();
         Long traineeId = trainee.getId();

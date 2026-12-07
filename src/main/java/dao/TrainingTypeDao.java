@@ -30,4 +30,9 @@ public class TrainingTypeDao {
             .stream()
             .findFirst();
     }
+
+    public List<TrainingType> findAll() {
+        return entityManager.createQuery("SELECT t FROM TrainingType t ORDER BY t.id", TrainingType.class)
+                .getResultList();
+    }
 }

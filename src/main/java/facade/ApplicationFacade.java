@@ -4,6 +4,9 @@ import dao.TrainingSearchCriteria;
 import models.Trainee;
 import models.Trainer;
 import models.Training;
+import models.TrainingType;
+import org.springframework.beans.factory.annotation.Autowired;
+import services.AuthenticationService;
 import services.Credentials;
 import services.NewTrainingRequest;
 import services.TraineeService;
@@ -22,6 +25,7 @@ public class ApplicationFacade {
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingService trainingService;
+    private AuthenticationService authenticationService;
 
     public ApplicationFacade(TraineeService traineeService,
                              TrainerService trainerService,
@@ -31,6 +35,10 @@ public class ApplicationFacade {
         this.trainingService = trainingService;
     }
 
+    @Autowired
+    public void setAuthenticationService(AuthenticationService authenticationService) {
+        this.authenticationService = authenticationService;
+    }
     // 1, 2: create profiles (without)
     public Trainer createTrainer(Trainer trainer) {
         return trainerService.createTrainer(trainer);
@@ -114,5 +122,26 @@ public class ApplicationFacade {
     public Set<Trainer> updateTraineeTrainers(Credentials credentials, String traineeUserName,
                                               Collection<String> trainerUserNames) {
         return traineeService.updateTrainersList(credentials, traineeUserName, trainerUserNames);
+    }
+
+    // Additional REST operations (login/password without role)
+    public void login(Credentials credentials) {
+        authenticationService.authenticateAny(credentials);
+    }
+
+    public void changePassword(Credentials credentials, String newPassword) {
+        authenticationService.changePassword(credentials, newPassword);
+    }
+
+    public void setTraineeActive(Credentials credentials, String userName, boolean active) {
+        traineeService.setActive(credentials, userName, active);
+    }
+
+    public void setTrainerActive(Credentials credentials, String userName, boolean active) {
+        trainerService.setActive(credentials, userName, active);
+    }
+
+    public List<TrainingType> getTrainingTypes() {
+        return trainingService.getAllTrainingTypes();
     }
 }

@@ -48,6 +48,32 @@ public class AuthenticationService {
         check("trainer", credentials, user);
     }
 
+    @Transactional(readOnly = true)
+    public void authenticateAny(Credentials credentials) {
+        LOGGER.debug("Authenticating user {}", credentials);
+        Optional<User> user = findAnyUser(credentials);
+        check("user", credentials, user);
+    }
+
+    @Transactional
+    public void changePassword(Credentials credentials, String newPassword) {
+        if (newPassword == null || newPassword.isBlank()) {
+            throw new IllegalArgumentException("New password cannot be blank");
+        }
+        Optional<User> user = findAnyUser(credentials);
+        check("user", credentials, user);
+        user.get().setPassword(newPassword);
+        LOGGER.info("Password changed for user {}", credentials.userName());
+    }
+
+    private Optional<User> findAnyUser(Credentials credentials) {
+        if (credentials == null || credentials.userName() == null) {
+            return Optional.empty();
+        }
+        return traineeDao.findByUserName(credentials.userName()).map(Trainee::getUser)
+                .or(() -> trainerDao.findByUserName(credentials.userName()).map(Trainer::getUser));
+    }
+
     private void check(String role, Credentials credentials, Optional<User> user) {
         boolean valid = credentials != null && credentials.password() != null
                 && user.map(u -> credentials.password().equals(u.getPassword())).orElse(false);

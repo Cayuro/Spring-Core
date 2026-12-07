@@ -121,6 +121,15 @@ public class TraineeService {
         return user.isActive();
     }
 
+    // Activate/De-activate with explicit state (for PATCH REST)
+    @Transactional
+    public void setActive(Credentials credentials, String userName, boolean active) {
+        authenticationService.authenticateTrainee(credentials);
+        User user = findByUserName(userName).getUser();
+        user.setActive(active);
+        LOGGER.info("Trainee {} active={}", user.getUserName(), user.isActive());
+    }
+
     // 13. Delete trainee profile by username (hard delete + trainings cascada)
     @Transactional
     public void deleteTrainee(Credentials credentials, String userName) {
@@ -169,7 +178,7 @@ public class TraineeService {
     public Trainee selectTrainee(Long traineeId) {
         Trainee trainee = traineeDao.findById(traineeId).orElseThrow(() -> {
             LOGGER.warn("Trainee with ID: {} not found.", traineeId);
-            return new IllegalArgumentException("Trainee with ID: " + traineeId + " not found.");
+            return new NotFoundException("Trainee with ID: " + traineeId + " not found.");
         });
         LOGGER.debug("Trainee selected: id={}", traineeId);
         return trainee;
@@ -184,7 +193,7 @@ public class TraineeService {
     private Trainee findByUserName(String userName) {
         return traineeDao.findByUserName(userName).orElseThrow(() -> {
             LOGGER.warn("Trainee with username {} not found", userName);
-            return new IllegalArgumentException("Trainee with username " + userName + " not found");
+            return new NotFoundException("Trainee with username " + userName + " not found");
         });
     }
 

@@ -1,7 +1,7 @@
 <configuration>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] [tx=%X{transactionId:-none}] %-5level %logger{36} - %msg%n</pattern>
         </encoder>
 
     </appender>
@@ -11,6 +11,8 @@
     <logger name="services" level="DEBUG"/>
     <logger name="config" level="DEBUG"/>
     <logger name="facade" level="DEBUG"/>
+    <logger name="controllers" level="DEBUG"/>
+    <logger name="web" level="DEBUG"/>
 
 
     <root level="INFO">

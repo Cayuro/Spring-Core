@@ -59,12 +59,12 @@ public class TrainingService {
         Trainer trainer = trainerDao.findByUserName(trainerCredentials.userName())
                 .orElseThrow(() -> {
                     LOGGER.warn("Trainer {} not found", trainerCredentials.userName());
-                    return new IllegalArgumentException("Trainer not found");
+                    return new NotFoundException("Trainer not found");
                 });
         Trainee trainee = traineeDao.findByUserName(request.traineeUserName())
                 .orElseThrow(() -> {
                     LOGGER.warn("Trainee {} not found", request.traineeUserName());
-                    return new IllegalArgumentException(
+                    return new NotFoundException(
                             "Trainee with username " + request.traineeUserName() + " not found");
                 });
         TrainingType type = trainingTypeDao.findByName(request.trainingTypeName())
@@ -101,6 +101,12 @@ public class TrainingService {
     public List<Training> selectAllTrainings() {
         LOGGER.debug("Selecting all the trainings.");
         return trainingDao.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TrainingType> getAllTrainingTypes() {
+        LOGGER.debug("Selecting all training types.");
+        return trainingTypeDao.findAll();
     }
 
     private void validateRequest(NewTrainingRequest request) {

@@ -77,7 +77,6 @@ class TrainingDaoTest {
                 new TrainingSearchCriteria(LocalDate.of(2026, 2, 1), null, null, null))));
         assertEquals(List.of("Basics"), names(trainingDao.findByTraineeUserName("dao.tr.student",
                 new TrainingSearchCriteria(null, LocalDate.of(2026, 2, 1), null, null))));
-        // los limites son inclusivos
         assertEquals(List.of("Basics"), names(trainingDao.findByTraineeUserName("dao.tr.student",
                 new TrainingSearchCriteria(LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), null, null))));
     }
