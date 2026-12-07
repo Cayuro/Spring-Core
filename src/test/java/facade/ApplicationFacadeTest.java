@@ -1,5 +1,6 @@
 package facade;
 
+import dao.TrainingSearchCriteria;
 import models.Trainee;
 import models.Trainer;
 import models.Training;
@@ -8,11 +9,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import services.Credentials;
+import services.NewTrainingRequest;
 import services.TraineeService;
 import services.TrainerService;
 import services.TrainingService;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -25,45 +30,67 @@ class ApplicationFacadeTest {
     @Mock private TrainingService trainingService;
     @InjectMocks private ApplicationFacade facade;
 
+    private final Credentials credentials = new Credentials("user", "pass");
+    private final TrainingSearchCriteria criteria = new TrainingSearchCriteria(null, null, null, null);
+
     @Test
-    void traineeOperations_delegateToService() {
+    void traineeOperations_delegateToTheService() {
         Trainee trainee = new Trainee();
         when(traineeService.createTrainee(trainee)).thenReturn(trainee);
-        when(traineeService.updateTrainee(trainee)).thenReturn(trainee);
-        when(traineeService.deleteTrainee(1)).thenReturn(true);
-        when(traineeService.selectTrainee(1)).thenReturn(trainee);
-        when(traineeService.selectAllTrainees()).thenReturn(List.of(trainee));
+        when(traineeService.selectTraineeByUserName(credentials, "user")).thenReturn(trainee);
+        when(traineeService.updateTrainee(credentials, trainee)).thenReturn(trainee);
+        when(traineeService.toggleActive(credentials)).thenReturn(false);
+        List<Training> trainings = List.of(new Training());
+        when(traineeService.getTrainings(credentials, "user", criteria)).thenReturn(trainings);
+        List<Trainer> unassigned = List.of(new Trainer());
+        when(traineeService.getUnassignedTrainers(credentials, "user")).thenReturn(unassigned);
+        Set<Trainer> assigned = Set.of(new Trainer());
+        when(traineeService.updateTrainersList(credentials, "user", List.of("a.b"))).thenReturn(assigned);
 
         assertSame(trainee, facade.createTrainee(trainee));
-        assertSame(trainee, facade.updateTrainee(trainee));
-        assertTrue(facade.deleteTrainee(1));
-        assertSame(trainee, facade.selectTrainee(1));
-        assertEquals(1, facade.selectAllTrainees().size());
+        facade.authenticateTrainee(credentials);
+        assertSame(trainee, facade.selectTrainee(credentials, "user"));
+        facade.changeTraineePassword(credentials, "newPass");
+        assertSame(trainee, facade.updateTrainee(credentials, trainee));
+        assertFalse(facade.toggleTraineeActive(credentials));
+        facade.deleteTrainee(credentials, "user");
+        assertSame(trainings, facade.getTraineeTrainings(credentials, "user", criteria));
+        assertSame(unassigned, facade.getUnassignedTrainers(credentials, "user"));
+        assertSame(assigned, facade.updateTraineeTrainers(credentials, "user", List.of("a.b")));
+
+        verify(traineeService).authenticate(credentials);
+        verify(traineeService).changePassword(credentials, "newPass");
+        verify(traineeService).deleteTrainee(credentials, "user");
     }
 
     @Test
-    void trainerOperations_delegateToService() {
+    void trainerOperations_delegateToTheService() {
         Trainer trainer = new Trainer();
         when(trainerService.createTrainer(trainer)).thenReturn(trainer);
-        when(trainerService.updateTrainer(trainer)).thenReturn(trainer);
-        when(trainerService.selectTrainer(1)).thenReturn(trainer);
-        when(trainerService.selectAllTrainers()).thenReturn(List.of(trainer));
+        when(trainerService.selectTrainerByUserName(credentials, "user")).thenReturn(trainer);
+        when(trainerService.updateTrainer(credentials, trainer)).thenReturn(trainer);
+        when(trainerService.toggleActive(credentials)).thenReturn(true);
+        List<Training> trainings = List.of(new Training());
+        when(trainerService.getTrainings(credentials, "user", criteria)).thenReturn(trainings);
 
         assertSame(trainer, facade.createTrainer(trainer));
-        assertSame(trainer, facade.updateTrainer(trainer));
-        assertSame(trainer, facade.selectTrainer(1));
-        assertEquals(1, facade.selectAllTrainers().size());
+        facade.authenticateTrainer(credentials);
+        assertSame(trainer, facade.selectTrainer(credentials, "user"));
+        facade.changeTrainerPassword(credentials, "newPass");
+        assertSame(trainer, facade.updateTrainer(credentials, trainer));
+        assertTrue(facade.toggleTrainerActive(credentials));
+        assertSame(trainings, facade.getTrainerTrainings(credentials, "user", criteria));
+
+        verify(trainerService).authenticate(credentials);
+        verify(trainerService).changePassword(credentials, "newPass");
     }
 
     @Test
-    void trainingOperations_delegateToService() {
+    void addTraining_delegatesToTheTrainingService() {
+        NewTrainingRequest request = new NewTrainingRequest("a.b", "Basics", "YOGA", LocalDate.now(), 30);
         Training training = new Training();
-        when(trainingService.createTraining(training)).thenReturn(training);
-        when(trainingService.selectTraining(1)).thenReturn(training);
-        when(trainingService.selectAllTrainings()).thenReturn(List.of(training));
+        when(trainingService.createTraining(credentials, request)).thenReturn(training);
 
-        assertSame(training, facade.createTraining(training));
-        assertSame(training, facade.selectTraining(1));
-        assertEquals(1, facade.selectAllTrainings().size());
+        assertSame(training, facade.addTraining(credentials, request));
     }
 }

@@ -1,65 +1,91 @@
 package dao;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Repository;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import models.Trainer;
 
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Optional;
 
 @Repository
 public class TrainerDao {
     private static final Logger LOGGER = LoggerFactory.getLogger(TrainerDao.class);
-    private Map<Integer, Trainer> storage;
-    private final AtomicInteger trainerCounter = new AtomicInteger(0);
+    private EntityManager entityManager;
 
-    @Autowired
-    public void setStorage(@Qualifier("trainerStorage") Map<Integer, Trainer> storage) {
-        this.storage = storage;
-        
-        trainerCounter.set(storage.keySet().stream()
-        .max(Integer::compareTo).orElse(0));
+    @PersistenceContext
+    public void setEntityManager(EntityManager entityManager) {
+        this.entityManager = entityManager;
     }
 
     public void create(Trainer trainer) {
-        // save the value in the storage if the key doesn't exist
-        if(storage.putIfAbsent(trainer.getUserId(), trainer) != null) {
-            LOGGER.warn("Trainer with ID: " + trainer.getUserId() + " already exists. Creation skipped.");
-            throw new IllegalArgumentException("Trainer with ID: " + trainer.getUserId() + " already exists.");    
-        }
-        LOGGER.debug("Created Trainer with ID: {}", trainer.getUserId());
+        entityManager.persist(trainer);
+        LOGGER.debug("Created Trainer with ID: {}", trainer.getId());
     }
 
-    public void update(Trainer trainer) {
-        if(!storage.containsKey(trainer.getUserId())) {
-            LOGGER.warn("Trainer with ID: " + trainer.getUserId() + " not found. Update skipped.");
-            throw new IllegalArgumentException("Trainer with ID: " + trainer.getUserId() + " not found.");
+    public Trainer update(Trainer trainer) {
+        if (trainer.getId() == null || entityManager.find(Trainer.class, trainer.getId()) == null) {
+            LOGGER.warn("Trainer with ID: {} does not exist. Update skipped.", trainer.getId());
+            throw new IllegalArgumentException("Trainer with ID: " + trainer.getId() + " does not exist.");
         }
-        storage.put(trainer.getUserId(), trainer);
-        LOGGER.debug("Updated trainer {} ", trainer.getUserId());
+        Trainer merged = entityManager.merge(trainer);
+        LOGGER.debug("Updated trainer {}", merged.getId());
+        return merged;
     }
 
-    public Optional<Trainer> findById(int trainerId) {
-        return Optional.ofNullable(storage.get(trainerId));
+    public Optional<Trainer> findById(Long trainerId) {
+        LOGGER.debug("Finding Trainer with ID: {}", trainerId);
+        return Optional.ofNullable(entityManager.find(Trainer.class, trainerId));
+    }
+
+    public Optional<Trainer> findByUserName(String userName) {
+        LOGGER.debug("Finding Trainer with username: {}", userName);
+        return entityManager.createQuery(
+                        "select t from Trainer t where t.user.userName = :userName", Trainer.class)
+                .setParameter("userName", userName)
+                .getResultStream().findFirst();
+    }
+
+    public List<Trainer> findByUserNames(Collection<String> userNames) {
+        LOGGER.debug("Finding trainers by usernames: {}", userNames);
+        if (userNames.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(
+                        "select t from Trainer t where t.user.userName in :userNames", Trainer.class)
+                .setParameter("userNames", userNames)
+                .getResultList();
+    }
+
+    public List<Trainer> findNotAssignedToTrainee(String traineeUserName) {
+        LOGGER.debug("Finding trainers not assigned to trainee {}", traineeUserName);
+        return entityManager.createQuery(
+                        "select t from Trainer t where t.id not in "
+                                + "(select a.id from Trainee te join te.trainers a where te.user.userName = :userName)",
+                        Trainer.class)
+                .setParameter("userName", traineeUserName)
+                .getResultList();
     }
 
     public List<Trainer> findAll() {
-        return new ArrayList<>(storage.values());
+        return entityManager.createQuery("select t from Trainer t", Trainer.class).getResultList();
+    }
+
+    public boolean existsById(Long trainerId) {
+        return entityManager.find(Trainer.class, trainerId) != null;
     }
 
     public boolean existsByUserName(String userName) {
-        return storage.values().stream()
-        .anyMatch(trainer -> userName.equalsIgnoreCase((trainer.getUserName())));
-    }
-
-    public int nextId() {
-        return trainerCounter.incrementAndGet();
+        Long count = entityManager.createQuery(
+                        "select count(t) from Trainer t where lower(t.user.userName) = lower(:userName)", Long.class)
+                .setParameter("userName", userName)
+                .getSingleResult();
+        return count > 0;
     }
 }

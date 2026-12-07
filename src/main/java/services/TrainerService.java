@@ -2,19 +2,29 @@ package services;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dao.TrainerDao;
+import dao.TrainingDao;
+import dao.TrainingSearchCriteria;
+import dao.TrainingTypeDao;
 import models.Trainer;
+import models.Training;
+import models.TrainingType;
+import models.User;
 
 import java.util.List;
 
 @Service
 public class TrainerService {
-    private static final Logger LOGGER = LoggerFactory.getLogger(TrainerService.class.getName());
+    private static final Logger LOGGER = LoggerFactory.getLogger(TrainerService.class);
     private TrainerDao trainerDao;
+    private TrainingDao trainingDao;
+    private TrainingTypeDao trainingTypeDao;
     private CredentialGenerator credentialGenerator;
+    private AuthenticationService authenticationService;
 
     @Autowired
     public void setTrainerDao(TrainerDao trainerDao) {
@@ -22,64 +32,149 @@ public class TrainerService {
     }
 
     @Autowired
-    public void setCredentialGenerator(CredentialGenerator credential) {
-        this.credentialGenerator = credential;
+    public void setTrainingDao(TrainingDao trainingDao) {
+        this.trainingDao = trainingDao;
     }
 
+    @Autowired
+    public void setTrainingTypeDao(TrainingTypeDao trainingTypeDao) {
+        this.trainingTypeDao = trainingTypeDao;
+    }
+
+    @Autowired
+    public void setCredentialGenerator(CredentialGenerator credentialGenerator) {
+        this.credentialGenerator = credentialGenerator;
+    }
+
+    @Autowired
+    public void setAuthenticationService(AuthenticationService authenticationService) {
+        this.authenticationService = authenticationService;
+    }
+
+    // 1. Create Trainer profile (whitout authentication)
+    @Transactional
     public Trainer createTrainer(Trainer trainer) {
         validateTrainer(trainer);
-        trainer.setActive(true);
-        trainer.setUserId(trainerDao.nextId());
-        trainer.setUserName(credentialGenerator.generateUniqueUserName(trainer.getFirstName(), trainer.getLastName()));
-        trainer.setPassword(credentialGenerator.generateRandomPassword());        trainerDao.create(trainer);
-        LOGGER.debug("Trainer created: id= {}, username= {}", trainer.getUserId(), trainer.getUserName());
+        User user = trainer.getUser();
+        user.setFirstName(user.getFirstName().trim());
+        user.setLastName(user.getLastName().trim());
+        user.setActive(true);
+        user.setUserName(credentialGenerator.generateUniqueUserName(user.getFirstName(), user.getLastName()));
+        user.setPassword(credentialGenerator.generateRandomPassword());
+        // The specialization must be a row in the catalogue
+        trainer.setSpecialization(findTrainingType(trainer.getSpecialization().getName()));
+        trainerDao.create(trainer);
+        LOGGER.info("Trainer created: id={}, username={}", trainer.getId(), user.getUserName());
         return trainer;
     }
 
-    public Trainer updateTrainer(Trainer trainer) {
-        validateTrainer(trainer);
-        Trainer oldTrainer = trainerDao.findById(trainer.getUserId())
-            .orElseThrow(() -> {
-                LOGGER.warn("Trainer  {} not found, cannot update null", trainer.getUserId());
-                return new IllegalArgumentException("Trainer with ID: " + trainer.getUserId() + " not found.");
-            });
-        // The trainer Username doesn't change
-        trainer.setUserName(oldTrainer.getUserName());
-        
-        if (trainer.getPassword() == null || trainer.getPassword().isBlank()) {
-            trainer.setPassword(oldTrainer.getPassword());
-        }
+    // 4. Trainer username and password matching
+    @Transactional(readOnly = true)
+    public void authenticate(Credentials credentials) {
+        authenticationService.authenticateTrainer(credentials);
+    }
 
-        trainerDao.update(trainer);
-        LOGGER.debug("Trainer updated: id= {} ", trainer.getUserId());
+    // 5. Select Trainer profile by username
+    @Transactional(readOnly = true)
+    public Trainer selectTrainerByUserName(Credentials credentials, String userName) {
+        authenticationService.authenticateTrainer(credentials);
+        Trainer trainer = findByUserName(userName);
+        LOGGER.debug("Trainer selected: username={}", userName);
         return trainer;
-        }
+    }
 
-    public Trainer selectTrainer(int trainerId) {
-        Trainer trainer = trainerDao.findById(trainerId)
-            .orElseThrow(() -> {
-                LOGGER.warn("Trainer  {} not found", trainerId);
-                throw new IllegalArgumentException("Trainer with ID: " + trainerId + " not found.");
-            });
-        
+    // 8. Trainer password change
+    @Transactional
+    public void changePassword(Credentials credentials, String newPassword) {
+        authenticationService.authenticateTrainer(credentials);
+        if (newPassword == null || newPassword.isBlank()) {
+            LOGGER.warn("Password change rejected for trainer {}: empty password", credentials.userName());
+            throw new IllegalArgumentException("New password is required");
+        }
+        findByUserName(credentials.userName()).getUser().setPassword(newPassword);
+        LOGGER.info("Password changed for trainer {}", credentials.userName());
+    }
+
+    // 9. Update trainer profile
+    @Transactional
+    public Trainer updateTrainer(Credentials credentials, Trainer data) {
+        authenticationService.authenticateTrainer(credentials);
+        validateTrainer(data);
+        Trainer existing = findByUserName(credentials.userName());
+        // The username doesn't change
+        existing.getUser().setFirstName(data.getUser().getFirstName().trim());
+        existing.getUser().setLastName(data.getUser().getLastName().trim());
+        existing.setSpecialization(findTrainingType(data.getSpecialization().getName()));
+        LOGGER.debug("Updating trainer {}", credentials.userName());
+        return trainerDao.update(existing);
+    }
+
+    // 12. Activate/De-activate trainer (no idempotente: cada llamada invierte el estado)
+    @Transactional
+    public boolean toggleActive(Credentials credentials) {
+        authenticationService.authenticateTrainer(credentials);
+        User user = findByUserName(credentials.userName()).getUser();
+        user.setActive(!user.isActive());
+        LOGGER.info("Trainer {} active={}", user.getUserName(), user.isActive());
+        return user.isActive();
+    }
+
+    // 15. Get Trainer Trainings List by username and criteria
+    @Transactional(readOnly = true)
+    public List<Training> getTrainings(Credentials credentials, String userName, TrainingSearchCriteria criteria) {
+        authenticationService.authenticateTrainer(credentials);
+        findByUserName(userName);
+        LOGGER.debug("Selecting trainings of trainer {}", userName);
+        return trainingDao.findByTrainerUserName(userName, criteria);
+    }
+
+    @Transactional(readOnly = true)
+    public Trainer selectTrainer(Long trainerId) {
+        Trainer trainer = trainerDao.findById(trainerId).orElseThrow(() -> {
+            LOGGER.warn("Trainer {} not found", trainerId);
+            return new IllegalArgumentException("Trainer with ID: " + trainerId + " not found.");
+        });
         LOGGER.debug("Trainer selected: id={}", trainerId);
         return trainer;
     }
 
+    @Transactional(readOnly = true)
     public List<Trainer> selectAllTrainers() {
         LOGGER.debug("Selecting all the trainers.");
         return trainerDao.findAll();
     }
 
+    private Trainer findByUserName(String userName) {
+        return trainerDao.findByUserName(userName).orElseThrow(() -> {
+            LOGGER.warn("Trainer with username {} not found", userName);
+            return new IllegalArgumentException("Trainer with username " + userName + " not found");
+        });
+    }
+
+    private TrainingType findTrainingType(String name) {
+        return trainingTypeDao.findByName(name).orElseThrow(() -> {
+            LOGGER.warn("Unknown training type: {}", name);
+            return new IllegalArgumentException("Training type " + name + " does not exist");
+        });
+    }
+
     private void validateTrainer(Trainer trainer) {
-        if (trainer == null) {
+        if (trainer == null || trainer.getUser() == null) {
+            LOGGER.warn("Trainer cannot be null");
             throw new IllegalArgumentException("Trainer cannot be null");
         }
-        if (trainer.getLastName() == null || trainer.getLastName().isBlank() || trainer.getFirstName() == null || trainer.getFirstName().isBlank()) {
+        User user = trainer.getUser();
+        if (isBlank(user.getFirstName()) || isBlank(user.getLastName())) {
+            LOGGER.warn("First name and last name are required to save a trainer");
             throw new IllegalArgumentException("Last name and first name are required");
         }
-        if (trainer.getSpecialization() == null) {
-        throw new IllegalArgumentException("Specialization is required");
+        if (trainer.getSpecialization() == null || isBlank(trainer.getSpecialization().getName())) {
+            LOGGER.warn("Specialization is required to save a trainer");
+            throw new IllegalArgumentException("Specialization is required");
         }
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

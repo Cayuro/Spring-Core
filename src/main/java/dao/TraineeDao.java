@@ -2,71 +2,77 @@ package dao;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Repository;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import models.Trainee;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Optional;
 
 @Repository
 public class TraineeDao {
-    private static final Logger LOGGER= LoggerFactory.getLogger(TraineeDao.class);
-    private Map<Integer, Trainee> storage;
-    private final AtomicInteger traineeCounter = new AtomicInteger(0);
+    private static final Logger LOGGER = LoggerFactory.getLogger(TraineeDao.class);
+    private EntityManager entityManager;
 
-    @Autowired
-    public void setStorage(@Qualifier("traineeStorage") Map<Integer, Trainee> storage) {
-        this.storage = storage;
-        // Initialize the storage with default trainees so we take the biggest ID from the existing trainees
-        traineeCounter.set(storage.keySet().stream().max(Integer::compareTo).orElse(0));
+    @PersistenceContext
+    public void setEntityManager(EntityManager entityManager) {
+        this.entityManager = entityManager;
     }
 
     public void createTrainee(Trainee trainee) {
-        if(storage.putIfAbsent(trainee.getUserId(), trainee) != null) {
-            LOGGER.warn("Trainee with ID: {} already exists. Creation skipped.", trainee.getUserId());
-            throw new IllegalArgumentException("Trainee with ID: " + trainee.getUserId() + " already exists.");
-        }
-        traineeCounter.accumulateAndGet(trainee.getUserId(), Math::max);
-        LOGGER.debug("Created Trainee with ID: {}", trainee.getUserId());
+        entityManager.persist(trainee);   // cascade ALL also saves the User
+        LOGGER.debug("Created Trainee with ID: {}", trainee.getId());
     }
 
-    public void updateTrainee(Trainee trainee) {
-        if(storage.replace(trainee.getUserId(), trainee) == null) {
-            LOGGER.warn("Trainee with ID: {} does not exist. Update skipped.", trainee.getUserId());
-            throw new IllegalArgumentException("Trainee with ID: " + trainee.getUserId() + " does not exist.");
+    public Trainee updateTrainee(Trainee trainee) {
+        if (trainee.getId() == null || entityManager.find(Trainee.class, trainee.getId()) == null) {
+            LOGGER.warn("Trainee with ID: {} does not exist. Update skipped.", trainee.getId());
+            throw new IllegalArgumentException("Trainee with ID: " + trainee.getId() + " does not exist.");
         }
-        LOGGER.debug("Updated Trainee with ID: {}", trainee.getUserId());
+        Trainee merged = entityManager.merge(trainee);
+        LOGGER.debug("Updated Trainee with ID: {}", merged.getId());
+        return merged;
     }
 
-    public boolean deleteTrainee(int traineeId) {
-        boolean removed = storage.remove(traineeId) != null;
+    public boolean deleteTrainee(Long traineeId) {
+        Trainee trainee = entityManager.find(Trainee.class, traineeId);
+        if (trainee == null) {
+            LOGGER.warn("Trainee with ID: {} does not exist. Delete skipped.", traineeId);
+            return false;
+        }
+        entityManager.remove(trainee);    // cascade: delete the User and his Trainings
         LOGGER.debug("Deleted Trainee with ID: {}", traineeId);
-        return removed;
+        return true;
     }
 
-    public Optional<Trainee> findById(int traineeId){
+    public Optional<Trainee> findById(Long traineeId) {
         LOGGER.debug("Finding Trainee with ID: {}", traineeId);
-        return Optional.ofNullable(storage.get(traineeId));
+        return Optional.ofNullable(entityManager.find(Trainee.class, traineeId));
+    }
+
+    public Optional<Trainee> findByUserName(String userName) {
+        LOGGER.debug("Finding Trainee with username: {}", userName);
+        return entityManager.createQuery(
+                        "select t from Trainee t where t.user.userName = :userName", Trainee.class)
+                .setParameter("userName", userName)
+                .getResultStream().findFirst();
     }
 
     public List<Trainee> findAll() {
-        return new ArrayList<>(storage.values());
+        return entityManager.createQuery("select t from Trainee t", Trainee.class).getResultList();
     }
 
-    public boolean existsById(int traineeId) {
-        return storage.containsKey(traineeId);
+    public boolean existsById(Long traineeId) {
+        return entityManager.find(Trainee.class, traineeId) != null;
     }
+
     public boolean existsByUserName(String userName) {
-        return storage.values().stream().anyMatch(trainee -> trainee.getUserName().equalsIgnoreCase(userName));
-    }
-
-    public int nextId() {
-        return traineeCounter.incrementAndGet();
+        Long count = entityManager.createQuery(
+                        "select count(t) from Trainee t where lower(t.user.userName) = lower(:userName)", Long.class)
+                .setParameter("userName", userName)
+                .getSingleResult();
+        return count > 0;
     }
 }

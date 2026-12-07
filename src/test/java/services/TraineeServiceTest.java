@@ -1,132 +1,254 @@
 package services;
 
+import dao.TraineeDao;
+import dao.TrainerDao;
+import dao.TrainingDao;
+import dao.TrainingSearchCriteria;
+import models.Trainee;
+import models.Trainer;
+import models.Training;
+import models.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
-import dao.TraineeDao;
-import models.Trainee;
-
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
-@ExtendWith (MockitoExtension.class)
+@ExtendWith(MockitoExtension.class)
 class TraineeServiceTest {
+
     @Mock private TraineeDao traineeDao;
+    @Mock private TrainerDao trainerDao;
+    @Mock private TrainingDao trainingDao;
     @Mock private CredentialGenerator credentialGenerator;
+    @Mock private AuthenticationService authenticationService;
     @InjectMocks private TraineeService traineeService;
 
-    private Trainee trainee(String first, String last){
+    private final Credentials credentials = new Credentials("Ada.Lovelace", "secret12345");
+
+    private Trainee newTrainee(String first, String last) {
+        User user = new User();
+        user.setFirstName(first);
+        user.setLastName(last);
         Trainee trainee = new Trainee();
-        trainee.setFirstName(first);
-        trainee.setLastName(last);
+        trainee.setUser(user);
         return trainee;
+    }
+
+    private Trainee storedTrainee() {
+        Trainee trainee = newTrainee("Ada", "Lovelace");
+        trainee.getUser().setUserName("Ada.Lovelace");
+        trainee.getUser().setPassword("secret12345");
+        trainee.getUser().setActive(true);
+        ReflectionTestUtils.setField(trainee, "id", 5L);
+        return trainee;
+    }
+
+    private Trainer storedTrainer(String userName) {
+        User user = new User();
+        user.setUserName(userName);
+        Trainer trainer = new Trainer();
+        trainer.setUser(user);
+        return trainer;
     }
 
     @Test
     void createTrainee_generatesCredentialsAndSaves() {
-        Trainee trainee = trainee("John", "Doe");
-        when(traineeDao.nextId()).thenReturn(1);
+        Trainee trainee = newTrainee(" John ", "Doe");
         when(credentialGenerator.generateUniqueUserName("John", "Doe")).thenReturn("John.Doe");
-        when(credentialGenerator.generateRandomPassword()).thenReturn("password123");
+        when(credentialGenerator.generateRandomPassword()).thenReturn("password12");
 
-        Trainee createdTrainee = traineeService.createTrainee(trainee);
+        Trainee created = traineeService.createTrainee(trainee);
 
-        assertEquals(1, createdTrainee.getUserId());
-        assertEquals("John.Doe", createdTrainee.getUserName());
-        assertEquals("password123", createdTrainee.getPassword());
-        assertTrue(createdTrainee.isActive());
+        assertEquals("John.Doe", created.getUser().getUserName());
+        assertEquals("password12", created.getUser().getPassword());
+        assertEquals("John", created.getUser().getFirstName());
+        assertTrue(created.getUser().isActive());
         verify(traineeDao).createTrainee(trainee);
     }
 
     @Test
-    void createTrainee_invalidName_throwsException() {
+    void createTrainee_invalidData_throwsAndDoesNotSave() {
         assertThrows(IllegalArgumentException.class, () -> traineeService.createTrainee(null));
-        assertThrows(IllegalArgumentException.class, () -> traineeService.createTrainee(trainee(" ", "Lovelace")));
-        assertThrows(IllegalArgumentException.class, () -> traineeService.createTrainee(trainee("Ada", null)));
+        assertThrows(IllegalArgumentException.class, () -> traineeService.createTrainee(new Trainee()));
+        assertThrows(IllegalArgumentException.class, () -> traineeService.createTrainee(newTrainee(" ", "Doe")));
+        assertThrows(IllegalArgumentException.class, () -> traineeService.createTrainee(newTrainee("John", null)));
         verifyNoInteractions(traineeDao);
     }
 
     @Test
-    void updateTrainee_keepsUserName() {
-        Trainee oldTrainee = trainee("John", "Doe");
-        oldTrainee.setUserId(1);
-        oldTrainee.setUserName("John.Doe");
-        oldTrainee.setPassword("oldPassword");
+    void authenticate_delegatesToAuthenticationService() {
+        traineeService.authenticate(credentials);
 
-        Trainee updatedTrainee = trainee("John", "Doe");
-        updatedTrainee.setUserId(1);
-        updatedTrainee.setUserName("Juan.Doe"); // Attempt to change username
-        
-        when(traineeDao.findById(1)).thenReturn(java.util.Optional.of(oldTrainee));
-        
-        Trainee result = traineeService.updateTrainee(updatedTrainee);
-
-        assertEquals("John.Doe", result.getUserName());
-        assertEquals("oldPassword", result.getPassword());
-        verify(traineeDao).updateTrainee(updatedTrainee);
-    }
-    
-    @Test
-    void updateTrainee_keepsUserNameAndPassword() {
-        Trainee oldTrainee = trainee("John", "Doe");
-        oldTrainee.setUserId(1);
-        oldTrainee.setUserName("John.Doe");
-        oldTrainee.setPassword("oldPassword");
-
-        Trainee updatedTrainee = trainee("John", "Doe");
-        updatedTrainee.setUserId(1);
-        
-        when(traineeDao.findById(1)).thenReturn(java.util.Optional.of(oldTrainee));
-        
-        Trainee result = traineeService.updateTrainee(updatedTrainee);
-
-        assertEquals("John.Doe", result.getUserName());
-        assertEquals("oldPassword", result.getPassword());
-        verify(traineeDao).updateTrainee(updatedTrainee);
+        verify(authenticationService).authenticateTrainee(credentials);
     }
 
     @Test
-    void deleteTrainee_returnDaoResult() {
-        when(traineeDao.deleteTrainee(1)).thenReturn(true);
-        when(traineeDao.deleteTrainee(2)).thenReturn(false);
+    void failedAuthentication_neverTouchesTheDao() {
+        doThrow(new SecurityException("bad")).when(authenticationService).authenticateTrainee(credentials);
 
-        assertTrue(traineeService.deleteTrainee(1));
-        assertFalse(traineeService.deleteTrainee(2));
+        assertThrows(SecurityException.class, () -> traineeService.changePassword(credentials, "newPass12345"));
+        assertThrows(SecurityException.class, () -> traineeService.toggleActive(credentials));
+        assertThrows(SecurityException.class, () -> traineeService.deleteTrainee(credentials, "Ada.Lovelace"));
+        verifyNoInteractions(traineeDao);
     }
 
     @Test
-    void selectTrainee_foundAndnotFound() {
-        Trainee trainee = trainee("John", "Doe");
-        trainee.setUserId(1);
-        when(traineeDao.findById(1)).thenReturn(java.util.Optional.of(trainee));
-        when(traineeDao.findById(2)).thenReturn(java.util.Optional.empty());
+    void selectTraineeByUserName_found() {
+        Trainee stored = storedTrainee();
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(stored));
 
-        assertEquals(trainee, traineeService.selectTrainee(1));
-
-        assertThrows(IllegalArgumentException.class, () -> traineeService.selectTrainee(2));
+        assertSame(stored, traineeService.selectTraineeByUserName(credentials, "Ada.Lovelace"));
+        verify(authenticationService).authenticateTrainee(credentials);
     }
 
-    @Test 
-    void createTrainee_duplicateId_throwsException() {
-        Trainee trainee = trainee("John", "Doe");
-        trainee.setUserId(1);
-        when(traineeDao.nextId()).thenReturn(1);
-        doThrow(new IllegalArgumentException("Trainee with ID: 1 already exists.")).when(traineeDao).createTrainee(any(Trainee.class));
+    @Test
+    void selectTraineeByUserName_notFound_throws() {
+        when(traineeDao.findByUserName("ghost")).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> traineeService.createTrainee(trainee));
+        assertThrows(IllegalArgumentException.class, () -> traineeService.selectTraineeByUserName(credentials, "ghost"));
     }
 
-    @Test 
-    void selectAllTrainees_delegatesToDao() {
-        List<Trainee> traineeList = List.of(trainee("John", "Doe"));        when(traineeDao.findAll()).thenReturn(traineeList);
-        when(traineeDao.findAll()).thenReturn(traineeList);
+    @Test
+    void changePassword_updatesThePassword() {
+        Trainee stored = storedTrainee();
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(stored));
 
-        assertEquals(traineeList, traineeService.selectAllTrainees());
+        traineeService.changePassword(credentials, "newPass12345");
+
+        assertEquals("newPass12345", stored.getUser().getPassword());
+    }
+
+    @Test
+    void changePassword_blank_throws() {
+        assertThrows(IllegalArgumentException.class, () -> traineeService.changePassword(credentials, " "));
+        assertThrows(IllegalArgumentException.class, () -> traineeService.changePassword(credentials, null));
+        verifyNoInteractions(traineeDao);
+    }
+
+    @Test
+    void updateTrainee_changesProfileButKeepsUsernameAndPassword() {
+        Trainee stored = storedTrainee();
+        Trainee data = newTrainee("Augusta", "King");
+        data.setDateOfBirth(LocalDate.of(1990, 5, 1));
+        data.setAddress("New street");
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(stored));
+        when(traineeDao.updateTrainee(stored)).thenReturn(stored);
+
+        Trainee updated = traineeService.updateTrainee(credentials, data);
+
+        assertEquals("Augusta", updated.getUser().getFirstName());
+        assertEquals("King", updated.getUser().getLastName());
+        assertEquals(LocalDate.of(1990, 5, 1), updated.getDateOfBirth());
+        assertEquals("New street", updated.getAddress());
+        assertEquals("Ada.Lovelace", updated.getUser().getUserName());
+        assertEquals("secret12345", updated.getUser().getPassword());
+    }
+
+    @Test
+    void updateTrainee_invalidData_throws() {
+        assertThrows(IllegalArgumentException.class,
+                () -> traineeService.updateTrainee(credentials, newTrainee("", "King")));
+        verifyNoInteractions(traineeDao);
+    }
+
+    @Test
+    void toggleActive_invertsTheStateEachCall() {
+        Trainee stored = storedTrainee();
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(stored));
+
+        assertFalse(traineeService.toggleActive(credentials));
+        assertTrue(traineeService.toggleActive(credentials));
+    }
+
+    @Test
+    void deleteTrainee_deletesById() {
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(storedTrainee()));
+
+        traineeService.deleteTrainee(credentials, "Ada.Lovelace");
+
+        verify(traineeDao).deleteTrainee(5L);
+    }
+
+    @Test
+    void deleteTrainee_notFound_throws() {
+        when(traineeDao.findByUserName("ghost")).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> traineeService.deleteTrainee(credentials, "ghost"));
+        verify(traineeDao, never()).deleteTrainee(any());
+    }
+
+    @Test
+    void getTrainings_delegatesToTheDaoWithTheCriteria() {
+        TrainingSearchCriteria criteria = new TrainingSearchCriteria(null, null, "Morgan", "YOGA");
+        List<Training> trainings = List.of(new Training());
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(storedTrainee()));
+        when(trainingDao.findByTraineeUserName("Ada.Lovelace", criteria)).thenReturn(trainings);
+
+        assertEquals(trainings, traineeService.getTrainings(credentials, "Ada.Lovelace", criteria));
+    }
+
+    @Test
+    void getUnassignedTrainers_delegatesToTheDao() {
+        List<Trainer> trainers = List.of(storedTrainer("Morgan.Lee"));
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(storedTrainee()));
+        when(trainerDao.findNotAssignedToTrainee("Ada.Lovelace")).thenReturn(trainers);
+
+        assertEquals(trainers, traineeService.getUnassignedTrainers(credentials, "Ada.Lovelace"));
+    }
+
+    @Test
+    void updateTrainersList_replacesTheTrainers() {
+        Trainee stored = storedTrainee();
+        stored.getTrainers().add(storedTrainer("Old.Trainer"));
+        Trainer newTrainer = storedTrainer("Morgan.Lee");
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(stored));
+        when(trainerDao.findByUserNames(Set.of("Morgan.Lee"))).thenReturn(List.of(newTrainer));
+
+        Set<Trainer> result = traineeService.updateTrainersList(credentials, "Ada.Lovelace", List.of("Morgan.Lee"));
+
+        assertEquals(Set.of(newTrainer), result);
+        assertEquals(Set.of(newTrainer), stored.getTrainers());
+    }
+
+    @Test
+    void updateTrainersList_unknownTrainer_throwsAndKeepsTheCurrentOnes() {
+        Trainee stored = storedTrainee();
+        Trainer current = storedTrainer("Old.Trainer");
+        stored.getTrainers().add(current);
+        when(traineeDao.findByUserName("Ada.Lovelace")).thenReturn(Optional.of(stored));
+        when(trainerDao.findByUserNames(Set.of("Morgan.Lee", "ghost"))).thenReturn(List.of(storedTrainer("Morgan.Lee")));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> traineeService.updateTrainersList(credentials, "Ada.Lovelace", List.of("Morgan.Lee", "ghost")));
+        assertEquals(Set.of(current), stored.getTrainers());
+    }
+
+    @Test
+    void selectTraineeById_foundAndNotFound() {
+        Trainee stored = storedTrainee();
+        when(traineeDao.findById(5L)).thenReturn(Optional.of(stored));
+        when(traineeDao.findById(9L)).thenReturn(Optional.empty());
+
+        assertSame(stored, traineeService.selectTrainee(5L));
+        assertThrows(IllegalArgumentException.class, () -> traineeService.selectTrainee(9L));
+    }
+
+    @Test
+    void selectAllTrainees_delegatesToTheDao() {
+        List<Trainee> all = List.of(storedTrainee());
+        when(traineeDao.findAll()).thenReturn(all);
+
+        assertEquals(all, traineeService.selectAllTrainees());
     }
 }

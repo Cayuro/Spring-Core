@@ -1,62 +1,54 @@
 package config;
 
+import dao.TrainingTypeDao;
 import facade.ApplicationFacade;
-import models.Trainee;
-import models.Trainer;
-import models.Training;
-import models.TrainingType;
-
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.PlatformTransactionManager;
+import services.TraineeService;
+import services.TrainerService;
+import services.TrainingService;
 
-import java.util.Map;
+import javax.sql.DataSource;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/** integration test: the real context run, connect H2. */
+@SpringJUnitConfig(ApplicationConfig.class)
 class ApplicationContextTest {
 
-    @Test
-    void loadsSeedDataIntoSeparateStorageBeans() {
-        try (AnnotationConfigApplicationContext context =
-                     new AnnotationConfigApplicationContext(ApplicationConfig.class)) {
-            Map<?, ?> trainees = context.getBean("traineeStorage", Map.class);
-            Map<?, ?> trainers = context.getBean("trainerStorage", Map.class);
-            Map<?, ?> trainings = context.getBean("trainingStorage", Map.class);
+    @Autowired
+    private ApplicationContext context;
 
-            assertEquals(3, trainees.size());
-            assertEquals(2, trainers.size());
-            assertEquals(2, trainings.size());
-            assertInstanceOf(Trainee.class, trainees.get(1));
-            assertInstanceOf(Trainer.class, trainers.get(1));
-            assertInstanceOf(Training.class, trainings.get(1));
-            assertNotSame(trainees, trainers);
-            assertNotSame(trainers, trainings);
-        }
+    @Test
+    void infrastructureBeansExist() {
+        assertNotNull(context.getBean(DataSource.class));
+        assertNotNull(context.getBean(EntityManagerFactory.class));
+        assertNotNull(context.getBean(PlatformTransactionManager.class));
     }
 
     @Test
-    void usernamesAreUniqueAcrossTraineesAndTrainers() {
-        try (AnnotationConfigApplicationContext context =
-                     new AnnotationConfigApplicationContext(ApplicationConfig.class)) {
-            ApplicationFacade facade = context.getBean(ApplicationFacade.class);
-
-            Trainee trainee = new Trainee();
-            trainee.setFirstName("Alex");
-            trainee.setLastName("Johnson");
-            Trainer trainer = new Trainer();
-            trainer.setFirstName("Alex");
-            trainer.setLastName("Johnson");
-            trainer.setSpecialization(TrainingType.YOGA); // specialization is required for trainer creation
-
-            // seed data already has Alex.Johnson (trainee) and Alex.Johnson1 (trainer)
-            assertEquals("Alex.Johnson2", facade.createTrainee(trainee).getUserName());
-            assertEquals("Alex.Johnson3", facade.createTrainer(trainer).getUserName());
-            assertEquals(10, trainee.getPassword().length());
-        }
+    void facadeAndItsDependenciesAreWired() {
+        assertNotNull(context.getBean(ApplicationFacade.class));
+        assertNotNull(context.getBean(TraineeService.class));
+        assertNotNull(context.getBean(TrainerService.class));
+        assertNotNull(context.getBean(TrainingService.class));
     }
 
     @Test
-    void mainRunsWithoutErrors() {
-        assertDoesNotThrow(() -> Application.main(new String[0]));
+    void servicesAreWrappedInTransactionalProxies() {
+        assertTrue(AopUtils.isAopProxy(context.getBean(TraineeService.class)));
+        assertTrue(AopUtils.isAopProxy(context.getBean(TrainerService.class)));
+        assertTrue(AopUtils.isAopProxy(context.getBean(TrainingService.class)));
+    }
+
+    @Test
+    void flywayMigrationsSeededTheTrainingTypes() {
+        assertTrue(context.getBean(TrainingTypeDao.class).findByName("STRENGTH").isPresent());
     }
 }

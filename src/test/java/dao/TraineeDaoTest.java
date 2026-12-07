@@ -1,93 +1,145 @@
 package dao;
 
+import config.ApplicationConfig;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import models.Trainee;
+import models.Trainer;
+import models.Training;
+import models.TrainingType;
+import models.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.LocalDate;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+
+@SpringJUnitConfig(ApplicationConfig.class)
+@Transactional
 class TraineeDaoTest {
 
-    private Map<Integer, Trainee> storage;
+    @Autowired
     private TraineeDao traineeDao;
+    @Autowired
+    private TrainerDao trainerDao;
+    @Autowired
+    private TrainingDao trainingDao;
+    @Autowired
+    private TrainingTypeDao trainingTypeDao;
+    @PersistenceContext
+    private EntityManager em;
+
+    private TrainingType strength;
 
     @BeforeEach
     void setUp() {
-        storage = new ConcurrentHashMap<>();
-        traineeDao = new TraineeDao();
-        traineeDao.setStorage(storage);
-    }
-
-    private Trainee trainee(int id, String userName) {
-        Trainee t = new Trainee();
-        t.setUserId(id);
-        t.setUserName(userName);
-        return t;
+        strength = trainingTypeDao.findByName("STRENGTH").orElseThrow();
     }
 
     @Test
-    void nextId_emptyStorage_startsAtOne() {
-        assertEquals(1, traineeDao.nextId());
+    void createTrainee_generatesTheIdAndPersistsTheUserByCascade() {
+        Trainee trainee = TestData.trainee("Dao", "Create", "dao.create");
+
+        traineeDao.createTrainee(trainee);
+
+        assertNotNull(trainee.getId());
+        assertNotNull(trainee.getUser().getUserId());
     }
 
     @Test
-    void nextId_continuesAfterHighestSeededId() {
-        storage.put(5, trainee(5, "a.b"));
-        traineeDao.setStorage(storage);
+    void findByUserName_andFindById_foundAndNotFound() {
+        Trainee trainee = TestData.trainee("Dao", "Find", "dao.find");
+        traineeDao.createTrainee(trainee);
 
-        assertEquals(6, traineeDao.nextId());
+        assertEquals(trainee.getId(), traineeDao.findByUserName("dao.find").orElseThrow().getId());
+        assertEquals("dao.find", traineeDao.findById(trainee.getId()).orElseThrow().getUser().getUserName());
+        assertTrue(traineeDao.findByUserName("dao.nobody").isEmpty());
+        assertTrue(traineeDao.findById(-1L).isEmpty());
     }
 
     @Test
-    void create_thenFindById() {
-        Trainee t = trainee(1, "Ada.Lovelace");
-        traineeDao.createTrainee(t);
+    void existsChecks_workByUserNameIgnoringCaseAndById() {
+        Trainee trainee = TestData.trainee("Dao", "Exists", "dao.exists");
+        traineeDao.createTrainee(trainee);
 
-        assertSame(t, traineeDao.findById(1).orElseThrow());
-        assertTrue(traineeDao.existsById(1));
-        assertEquals(1, traineeDao.findAll().size());
+        assertTrue(traineeDao.existsByUserName("DAO.EXISTS"));
+        assertFalse(traineeDao.existsByUserName("dao.nobody"));
+        assertTrue(traineeDao.existsById(trainee.getId()));
+        assertFalse(traineeDao.existsById(-1L));
     }
 
     @Test
-    void create_duplicateId_throws() {
-        traineeDao.createTrainee(trainee(1, "a.b"));
+    void findAll_includesTheCreatedTrainee() {
+        traineeDao.createTrainee(TestData.trainee("Dao", "All", "dao.all"));
 
-        assertThrows(IllegalArgumentException.class, () -> traineeDao.createTrainee(trainee(1, "c.d")));
+        assertTrue(traineeDao.findAll().stream()
+                .anyMatch(t -> "dao.all".equals(t.getUser().getUserName())));
     }
 
     @Test
-    void update_existing_replaces() {
-        traineeDao.createTrainee(trainee(1, "a.b"));
-        Trainee updated = trainee(1, "a.b");
-        updated.setAddress("New address");
+    void updateTrainee_persistsTheChanges() {
+        Trainee trainee = TestData.trainee("Dao", "Update", "dao.update");
+        traineeDao.createTrainee(trainee);
+        em.flush();
+        em.clear(); // forget the entity in memory, next steps are with BD
 
-        traineeDao.updateTrainee(updated);
+        Trainee loaded = traineeDao.findById(trainee.getId()).orElseThrow();
+        loaded.setAddress("Calle 10");
+        traineeDao.updateTrainee(loaded);
+        em.flush();
+        em.clear();
 
-        assertEquals("New address", traineeDao.findById(1).orElseThrow().getAddress());
+        assertEquals("Calle 10", traineeDao.findById(trainee.getId()).orElseThrow().getAddress());
     }
 
     @Test
-    void update_missing_throws() {
-        assertThrows(IllegalArgumentException.class, () -> traineeDao.updateTrainee(trainee(9, "x.y")));
+    void updateTrainee_withoutIdOrUnknownId_throws() {
+        assertThrows(IllegalArgumentException.class,
+                () -> traineeDao.updateTrainee(TestData.trainee("Dao", "NoId", "dao.noid")));
+
+        Trainee unknown = TestData.trainee("Dao", "Unknown", "dao.unknown");
+        ReflectionTestUtils.setField(unknown, "id", -5L);
+        assertThrows(IllegalArgumentException.class, () -> traineeDao.updateTrainee(unknown));
     }
 
     @Test
-    void delete_returnsWhetherSomethingWasRemoved() {
-        traineeDao.createTrainee(trainee(1, "a.b"));
+    void deleteTrainee_removesUserAndTrainingsButKeepsTheTrainer() {
+        Trainee trainee = TestData.trainee("Dao", "Delete", "dao.delete");
+        Trainer trainer = TestData.trainer("Dao", "Coach", "dao.delete.coach", strength);
+        traineeDao.createTrainee(trainee);
+        trainerDao.create(trainer);
+        Training training = TestData.training(trainee, trainer, strength, "Basics", LocalDate.of(2026, 1, 10), 60);
+        trainingDao.create(training);
+        // flush + clear:  Trainee.trainings charged of the BD and the cascade lfuncs
+        em.flush();
+        em.clear();
+        Long traineeId = trainee.getId();
+        Long userId = trainee.getUser().getUserId();
+        Long trainingId = training.getId();
 
-        assertTrue(traineeDao.deleteTrainee(1));
-        assertFalse(traineeDao.deleteTrainee(1));
-        assertTrue(traineeDao.findById(1).isEmpty());
+        assertTrue(traineeDao.deleteTrainee(traineeId));
+        em.flush();
+        em.clear();
+
+        assertTrue(traineeDao.findById(traineeId).isEmpty());
+        assertTrue(trainingDao.findById(trainingId).isEmpty());
+        assertNull(em.find(User.class, userId));
+        assertTrue(trainerDao.findById(trainer.getId()).isPresent());
     }
 
     @Test
-    void existsByUserName_ignoresCase() {
-        traineeDao.createTrainee(trainee(1, "Ada.Lovelace"));
-
-        assertTrue(traineeDao.existsByUserName("ada.lovelace"));
-        assertFalse(traineeDao.existsByUserName("Other.Person"));
+    void deleteTrainee_unknownId_returnsFalse() {
+        assertFalse(traineeDao.deleteTrainee(-1L));
     }
 }
