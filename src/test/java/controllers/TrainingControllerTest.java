@@ -58,10 +58,19 @@ class TrainingControllerTest {
     void getTrainingTypes_returnsList() throws Exception {
         when(facade.getTrainingTypes()).thenReturn(List.of(new TrainingType("STRENGTH"), new TrainingType("YOGA")));
 
-        mockMvc.perform(get("/api/v1/training-types"))
+        mockMvc.perform(get("/api/v1/training-types")
+                        .header(HttpHeaders.AUTHORIZATION, basic("Grace.Hopper", "pass")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].trainingType").value("STRENGTH"))
                 .andExpect(jsonPath("$[1].trainingType").value("YOGA"));
+
+        verify(facade).login(new Credentials("Grace.Hopper", "pass"));
+    }
+
+    @Test
+    void getTrainingTypes_returns401WithoutCredentials() throws Exception {
+        mockMvc.perform(get("/api/v1/training-types"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -95,6 +95,9 @@ public class TraineeController {
                                                                 @Valid @RequestBody UpdateTraineeRequest request,
                                                                 @Parameter(hidden = true) Credentials credentials) {
         AccessGuard.requireSelf(credentials, username);
+        if (!username.equalsIgnoreCase(request.username())) {
+            throw new IllegalArgumentException("Username in path and body must match");
+        }
         Trainee updated = facade.updateTrainee(credentials, traineeMapper.toEntity(request));
         return ResponseEntity.ok(traineeMapper.toProfileResponse(updated));
     }

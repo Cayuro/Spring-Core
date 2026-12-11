@@ -127,6 +127,23 @@ class TrainerControllerTest {
     }
 
     @Test
+    void updateProfile_returns400WhenBodyUsernameDiffersFromPath() throws Exception {
+        String body = """
+                {
+                  "username":"Other.User",
+                  "firstName":"Grace",
+                  "lastName":"Hopper",
+                  "isActive":true
+                }
+                """;
+        mockMvc.perform(put("/api/v1/trainers/Grace.Hopper")
+                        .header(HttpHeaders.AUTHORIZATION, basic("Grace.Hopper", "secret123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void getTrainings_returns200() throws Exception {
         Training tr = new Training();
         tr.setTrainingName("Strength 101");

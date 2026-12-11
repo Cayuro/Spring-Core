@@ -88,6 +88,9 @@ public class TrainerController {
                                                                 @Valid @RequestBody UpdateTrainerRequest request,
                                                                 @Parameter(hidden = true) Credentials credentials) {
         AccessGuard.requireSelf(credentials, username);
+        if (!username.equalsIgnoreCase(request.username())) {
+            throw new IllegalArgumentException("Username in path and body must match");
+        }
         Trainer updated = facade.updateTrainer(credentials, trainerMapper.toEntity(request));
         return ResponseEntity.ok(trainerMapper.toProfileResponse(updated));
     }

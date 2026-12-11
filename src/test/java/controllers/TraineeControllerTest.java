@@ -151,6 +151,23 @@ class TraineeControllerTest {
     }
 
     @Test
+    void updateProfile_returns400WhenBodyUsernameDiffersFromPath() throws Exception {
+        String body = """
+                {
+                  "username":"Other.User",
+                  "firstName":"Ada",
+                  "lastName":"Lovelace",
+                  "isActive":true
+                }
+                """;
+        mockMvc.perform(put("/api/v1/trainees/Ada.Lovelace")
+                        .header(HttpHeaders.AUTHORIZATION, basic("Ada.Lovelace", "secret123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void deleteProfile_returns200() throws Exception {
         mockMvc.perform(delete("/api/v1/trainees/Ada.Lovelace")
                         .header(HttpHeaders.AUTHORIZATION, basic("Ada.Lovelace", "secret123")))

@@ -55,8 +55,13 @@ public class TrainingController {
 
     @GetMapping("/training-types")
     @Operation(summary = "List all available training types")
-    @ApiResponse(responseCode = "200", description = "Training types returned")
-    public ResponseEntity<List<TrainingTypeResponse>> getTrainingTypes() {
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Training types returned"),
+            @ApiResponse(responseCode = "401", description = "Invalid credentials")
+    })
+    public ResponseEntity<List<TrainingTypeResponse>> getTrainingTypes(
+            @Parameter(hidden = true) Credentials credentials) {
+        facade.login(credentials);
         List<TrainingTypeResponse> response = facade.getTrainingTypes().stream()
                 .map(trainingMapper::toTrainingTypeResponse)
                 .toList();
