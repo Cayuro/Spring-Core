@@ -18,10 +18,10 @@ mvn clean verify
 
 ## 3. Levantar la aplicación (Tomcat embebido en el puerto 8080)
 ```bash
-mvn clean compile exec:java -Dexec.mainClass="config.Application"
+mvn compile exec:java
 ```
 
-> También puedes ejecutar directamente el método `main` de `src/main/java/config/Application.java` desde tu IDE configurando la variable de entorno `DB_PASSWORD`.
+> También puedes ejecutar directamente el método `main` de `src/main/java/app/Application.java` desde tu IDE configurando la variable de entorno `DB_PASSWORD`.
 
 ## 4. Probar la API con Swagger UI
 Con la aplicación corriendo, abre en tu navegador:

@@ -1,5 +1,6 @@
-package config;
+package app;
 
+import config.WebAppInitializer;
 import org.apache.catalina.Context;
 import org.apache.catalina.LifecycleException;
 import org.apache.catalina.startup.Tomcat;
@@ -29,7 +30,6 @@ public final class Application {
 
         Context context = tomcat.addContext("", baseDir);
         context.setParentClassLoader(Application.class.getClassLoader());
-        // En un servidor externo Tomcat encuentra WebAppInitializer solo; aquí se lo damos a mano
         context.addServletContainerInitializer(new SpringServletContainerInitializer(),
                 Set.<Class<?>>of(WebAppInitializer.class));
 
