@@ -33,18 +33,20 @@ public class AuthenticationService {
     @Transactional(readOnly = true)
     public void authenticateTrainee(Credentials credentials) {
         LOGGER.debug("Authenticating trainee {}", credentials);
-        Optional<User> user = credentials == null
-                ? Optional.empty()
-                : traineeDao.findByUserName(credentials.userName()).map(Trainee::getUser);
+        Optional<User> user = Optional.ofNullable(credentials)
+                .map(Credentials::userName)
+                .flatMap(traineeDao::findByUserName)
+                .map(Trainee::getUser);
         check("trainee", credentials, user);
     }
 
     @Transactional(readOnly = true)
     public void authenticateTrainer(Credentials credentials) {
         LOGGER.debug("Authenticating trainer {}", credentials);
-        Optional<User> user = credentials == null
-                ? Optional.empty()
-                : trainerDao.findByUserName(credentials.userName()).map(Trainer::getUser);
+        Optional<User> user = Optional.ofNullable(credentials)
+                .map(Credentials::userName)
+                .flatMap(trainerDao::findByUserName)
+                .map(Trainer::getUser);
         check("trainer", credentials, user);
     }
 
@@ -67,11 +69,10 @@ public class AuthenticationService {
     }
 
     private Optional<User> findAnyUser(Credentials credentials) {
-        if (credentials == null || credentials.userName() == null) {
-            return Optional.empty();
-        }
-        return traineeDao.findByUserName(credentials.userName()).map(Trainee::getUser)
-                .or(() -> trainerDao.findByUserName(credentials.userName()).map(Trainer::getUser));
+        return Optional.ofNullable(credentials)
+                .map(Credentials::userName)
+                .flatMap(userName -> traineeDao.findByUserName(userName).map(Trainee::getUser)
+                        .or(() -> trainerDao.findByUserName(userName).map(Trainer::getUser)));
     }
 
     private void check(String role, Credentials credentials, Optional<User> user) {

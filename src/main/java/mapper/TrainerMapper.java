@@ -6,12 +6,15 @@ import dto.response.RegistrationResponse;
 import dto.response.TraineeSummaryResponse;
 import dto.response.TrainerProfileResponse;
 import dto.response.TrainerSummaryResponse;
+import models.Trainee;
 import models.Trainer;
 import models.TrainingType;
 import models.User;
 import org.springframework.stereotype.Component;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class TrainerMapper {
@@ -43,37 +46,56 @@ public class TrainerMapper {
     }
 
     public RegistrationResponse toRegistrationResponse(Trainer trainer) {
+        Optional<User> user = Optional.ofNullable(trainer).map(Trainer::getUser);
         return new RegistrationResponse(
-                trainer.getUser().getUserName(),
-                trainer.getUser().getPassword()
+                user.map(User::getUserName).orElse(null),
+                user.map(User::getPassword).orElse(null)
         );
     }
 
     public TrainerProfileResponse toProfileResponse(Trainer trainer) {
-        List<TraineeSummaryResponse> trainees = trainer.getTrainees().stream()
-                .map(trainee -> new TraineeSummaryResponse(
-                        trainee.getUser().getUserName(),
-                        trainee.getUser().getFirstName(),
-                        trainee.getUser().getLastName()
-                ))
+        Optional<User> user = Optional.ofNullable(trainer).map(Trainer::getUser);
+        String specialization = Optional.ofNullable(trainer)
+                .map(Trainer::getSpecialization)
+                .map(TrainingType::getName)
+                .orElse(null);
+        List<TraineeSummaryResponse> trainees = Optional.ofNullable(trainer)
+                .map(Trainer::getTrainees)
+                .orElse(Collections.emptySet())
+                .stream()
+                .map(this::toTraineeSummary)
                 .toList();
 
         return new TrainerProfileResponse(
-                trainer.getUser().getUserName(),
-                trainer.getUser().getFirstName(),
-                trainer.getUser().getLastName(),
-                trainer.getSpecialization().getName(),
-                trainer.getUser().isActive(),
+                user.map(User::getUserName).orElse(null),
+                user.map(User::getFirstName).orElse(null),
+                user.map(User::getLastName).orElse(null),
+                specialization,
+                user.map(User::isActive).orElse(false),
                 trainees
         );
     }
 
     public TrainerSummaryResponse toSummaryResponse(Trainer trainer) {
+        Optional<User> user = Optional.ofNullable(trainer).map(Trainer::getUser);
+        String specialization = Optional.ofNullable(trainer)
+                .map(Trainer::getSpecialization)
+                .map(TrainingType::getName)
+                .orElse(null);
         return new TrainerSummaryResponse(
-                trainer.getUser().getUserName(),
-                trainer.getUser().getFirstName(),
-                trainer.getUser().getLastName(),
-                trainer.getSpecialization().getName()
+                user.map(User::getUserName).orElse(null),
+                user.map(User::getFirstName).orElse(null),
+                user.map(User::getLastName).orElse(null),
+                specialization
+        );
+    }
+
+    private TraineeSummaryResponse toTraineeSummary(Trainee trainee) {
+        Optional<User> user = Optional.ofNullable(trainee).map(Trainee::getUser);
+        return new TraineeSummaryResponse(
+                user.map(User::getUserName).orElse(null),
+                user.map(User::getFirstName).orElse(null),
+                user.map(User::getLastName).orElse(null)
         );
     }
 }
